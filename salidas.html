@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Planificador de Rutas de Ciclismo</title>
+    <!-- Estilos de Leaflet (Mapas Libres) -->
+    <link rel="stylesheet" href="https://unpkg.com" />
+    <style>
+        :root {
+            --primary: #10b981;
+            --primary-dark: #059669;
+            --bg: #f3f4f6;
+            --panel: #ffffff;
+            --text: #1f2937;
+            --border: #e5e7eb;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+        body { display: flex; height: 100vh; background: var(--bg); color: var(--text); overflow: hidden; }
+        
+        /* Panel Lateral */
+        #sidebar {
+            width: 380px;
+            background: var(--panel);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            padding: 20px;
+            gap: 20px;
+            box-shadow: 2px 0 8px rgba(0,0,0,0.05);
+            z-index: 1000;
+        }
+        h1 { font-size: 1.3rem; color: var(--primary-dark); display: flex; align-items: center; gap: 8px; }
+        h2 { font-size: 1rem; margin-bottom: 10px; border-bottom: 2px solid var(--bg); padding-bottom: 5px; }
+        
+        .card { background: #f9fafb; border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+        .stats { display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 10px; font-size: 0.95rem; }
+        
+        button {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background 0.2s;
+        }
+        button:hover { background: var(--primary-dark); }
+        button.secondary { background: #6b7280; }
+        button.secondary:hover { background: #4b5563; }
+        button.danger { background: #ef4444; }
+        button.danger:hover { background: #dc2626; }
+        
+        .btn-group { display: flex; gap: 8px; margin-top: 8px; }
+        .btn-group button { flex: 1; font-size: 0.85rem; }
+
+        input, select {
+            width: 100%;
+            padding: 8px;
+            margin-bottom: 8px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 0.9rem;
+        }
+
+        /* Lista de Rodadas y Miembros */
+        .ride-item {
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 10px;
+            margin-bottom: 10px;
+        }
+        .ride-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+        .ride-title { font-weight: bold; font-size: 0.95rem; }
+        .ride-date { font-size: 0.8rem; color: #6b7280; background: #e5e7eb; padding: 2px 6px; border-radius: 4px; }
+        
+        .member-list { list-style: none; margin-top: 8px; border-top: 1px solid var(--bg); padding-top: 6px; }
+        .member-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 4px 0;
+            font-size: 0.85rem;
+        }
+        .status-badge {
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            user-select: none;
+            font-weight: 600;
+        }
+        .confirmed { background: #d1fae5; color: #065f46; }
+        .pending { background: #fee2e2; color: #991b1b; }
+
+        /* Mapa */
+        #map { flex: 1; height: 100%; z-index: 1; }
+        .hint { font-size: 0.8rem; color: #6b7280; margin-bottom: 8px; }
+
+        @media (max-width: 768px) {
+            body { flex-direction: column; }
+            #sidebar { width: 100%; height: 50vh; }
+            #map { height: 50vh; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="sidebar">
+        <h1>🚴 CicloRutas & Grupo</h1>
+
+        <!-- Sección 1: Creador de Rutas -->
+        <div class="card">
+            <h2>1. Trazar Ruta en el Mapa</h2>
+            <p class="hint">Hacé clic en el mapa para marcar puntos del recorrido.</p>
+            <div class="stats">
+                <span>Puntos: <span id="point-count">0</span></span>
+                <span>Distancia: <span id="distance">0.00</span> km</span>
+            </div>
+            <div class="btn-group">
+                <button class="secondary" onclick="undoLastPoint()">Deshacer punto</button>
+                <button class="danger" onclick="clearRoute()">Limpiar mapa</button>
+            </div>
+            <div class="btn-group">
+                <button onclick="exportGPX()">Descargar GPX</button>
+            </div>
+        </div>
+
+        <!-- Sección 2: Calendario de Rodadas -->
+        <div class="card">
+            <h2>2. Agendar Nueva Rodada</h2>
+            <input type="text" id="ride-name" placeholder="Nombre (ej. Vuelta Costanera)">
+            <input type="datetime-local" id="ride-date">
+            <button style="width: 100%;" onclick="addRide()">Guardar Rodada con Ruta Actual</button>
+        </div>
+
+        <!-- Sección 3: Próximas Rodadas y Miembros -->
+        <div class="card">
+            <h2>3. Calendario & Asistencia</h2>
+            <div style="display: flex; gap: 6px; margin-bottom: 10px;">
+                <input type="text" id="new-member" placeholder="Agregar ciclista al grupo..." style="margin-bottom: 0;">
+                <button onclick="addMember()">+</button>
+            </div>
+            <div id="rides-container"></div>
+        </div>
+    </div>
+
+    <div id="map"></div>
+
+    <!-- Librería Leaflet -->
+    <script src="https://unpkg.com"></script>
+    <script>
+        // Inicializar mapa centrado en Posadas, Misiones (puedes moverlo libremente)
+        const map = L.map('map').setView([-27.3671, -55.8961], 13);
+
+        // Capa de mapas libres de OpenStreetMap (estilo ciclista/estándar)
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        let routePoints = [];
+        let markers = [];
+        let polyline = L.polyline([], { color: '#10b981', weight: 5 }).addTo(map);
+
+        // Estado inicial guardado en LocalStorage
+        let members = JSON.parse(localStorage.getItem('ciclo_members')) || ['Martín', 'Lucía', 'Carlos', 'Sofía'];
+        let rides = JSON.parse(localStorage.getItem('ciclo_rides')) || [];
+
+        // Evento de clic en el mapa para trazar ruta
+        map.on('click', function(e) {
+            const { lat, lng } = e.latlng;
+            routePoints.push([lat, lng]);
+            
+            const marker = L.circleMarker([lat, lng], {
+                radius: 5,
+                color: '#059669',
+                fillColor: '#10b981',
+                fillOpacity: 1
+            }).addTo(map);
+            
+            markers.push(marker);
+            updateRouteUI();
+        });
+
+        function updateRouteUI() {
+            polyline.setLatLngs(routePoints);
+            document.getElementById('point-count').innerText = routePoints.length;
+            
+            let totalMeters = 0;
+            for (let i = 1; i < routePoints.length; i++) {
+                totalMeters += map.distance(routePoints[i - 1], routePoints[i]);
+            }
+            document.getElementById('distance').innerText = (totalMeters / 1000).toFixed(2);
+        }
+
+        function undoLastPoint() {
+            if (routePoints.length === 0) return;
+            routePoints.pop();
+            const lastMarker = markers.pop();
+            map.removeLayer(lastMarker);
+            updateRouteUI();
+        }
+
+        function clearRoute() {
+            routePoints = [];
+            markers.forEach(m => map.removeLayer(m));
+            markers = [];
+            updateRouteUI();
+        }
+
+        // Exportar recorrido a formato GPX estándar para ciclocomputadores/Strava
+        function exportGPX() {
+            if (routePoints.length < 2) {
+                alert('Marcá al menos 2 puntos en el mapa para exportar una ruta.');
+                return;
+            }
+            let gpx = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="CicloRutas">
+  <trk><name>Ruta de Ciclismo</name><trkseg>`;
+            routePoints.forEach(pt => {
+                gpx += `\n    <trkpt lat="${pt[0]}" lon="${pt[1]}"></trkpt>`;
+            });
+            gpx += `\n  </trkseg></trk>\n</gpx>`;
+
+            const blob = new Blob([gpx], { type: 'application/gpx+xml' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'ruta-ciclismo.gpx';
+            a.click();
+        }
+
+        // Gestión de Miembros
+        function addMember() {
+            const input = document.getElementById('new-member');
+            const name = input.value.trim();
+            if (!name || members.includes(name)) return;
+            
+            members.push(name);
+            rides.forEach(ride => {
+                ride.attendance[name] = false;
+            });
+            input.value = '';
+            saveAndRender();
+        }
+
+        // Gestión de Rodadas
+        function addRide() {
+            const name = document.getElementById('ride-name').value.trim();
+            const date = document.getElementById('ride-date').value;
+            const distance = document.getElementById('distance').innerText;
+
+            if (!name || !date) {
+                alert('Completá el nombre y la fecha de la rodada.');
+                return;
+            }
+
+            const attendance = {};
+            members.forEach(m => attendance[m] = false);
+
+            rides.push({
