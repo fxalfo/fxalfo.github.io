@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rodadas | Club de ciclismo</title>
+  <link rel="preconnect" href="https://unpkg.com">
+  <link rel="preconnect" href="https://tile.openstreetmap.org">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    :root {
+      --ink: #17251f;
+      --muted: #69776f;
+      --line: #dce5df;
+      --paper: #f5f7f3;
+      --card: #ffffff;
+      --green: #245b45;
+      --green-2: #dfece4;
+      --lime: #d5e7a5;
+      --orange: #e78a48;
+      --red: #bd5b52;
+      --shadow: 0 10px 32px rgba(25, 50, 38, .07);
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+    .shell { max-width: 1440px; margin: 0 auto; padding: 22px clamp(14px, 3vw, 38px) 44px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 18px; margin-bottom: 22px; }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand-mark { width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; background: var(--green); color: white; font-size: 24px; flex: 0 0 auto; }
+    .brand-name { font-size: 18px; font-weight: 850; letter-spacing: -.04em; line-height: 1.1; }
+    .brand-sub { color: var(--muted); font-size: 11px; letter-spacing: .15em; text-transform: uppercase; margin-top: 4px; }
+    .top-actions { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; justify-content: flex-end; }
+    .connection { font-size: 11px; color: var(--muted); border: 1px solid var(--line); background: white; padding: 8px 11px; border-radius: 999px; }
+    .connection strong { color: var(--green); }
+    .btn { min-height: 42px; border-radius: 12px; border: 1px solid var(--line); padding: 9px 14px; background: white; color: var(--ink); font-weight: 700; font-size: 13px; transition: .15s ease; }
+    .btn:hover { transform: translateY(-1px); border-color: #a8b9ad; }
+    .btn-primary { background: var(--green); color: white; border-color: var(--green); }
+    .btn-primary:hover { background: #1c4936; }
+    .btn-soft { background: var(--green-2); color: var(--green); border-color: transparent; }
+    .btn-quiet { border-color: transparent; background: transparent; color: var(--muted); }
+    .btn-danger { background: #fff3f1; color: var(--red); border-color: #f1d5d1; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+    .hero { display: flex; justify-content: space-between; align-items: flex-end; gap: 22px; margin: 18px 0 20px; }
+    .eyebrow { color: var(--green); font-size: 11px; font-weight: 850; letter-spacing: .16em; text-transform: uppercase; margin: 0 0 9px; }
+    h1 { font-size: clamp(28px, 4vw, 43px); letter-spacing: -.055em; line-height: 1; margin: 0; }
+    .hero-copy { color: var(--muted); max-width: 580px; line-height: 1.55; font-size: 14px; margin: 12px 0 0; }
+    .stats { display: grid; grid-template-columns: repeat(4, minmax(110px, 1fr)); gap: 10px; min-width: min(480px, 45%); }
+    .stat { background: var(--card); border: 1px solid var(--line); border-radius: 15px; padding: 13px 15px; }
+    .stat-num { font-weight: 850; font-size: 24px; letter-spacing: -.04em; }
+    .stat-label { color: var(--muted); font-size: 11px; margin-top: 3px; }
+    .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--line); margin: 24px 0 19px; overflow-x: auto; }
+    .tab { border: 0; background: transparent; color: var(--muted); padding: 12px 15px 13px; font-weight: 750; font-size: 13px; border-bottom: 3px solid transparent; white-space: nowrap; }
+    .tab.active { color: var(--green); border-color: var(--green); }
+    .page { display: none; }
+    .page.active { display: block; }
+    .workspace { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(310px, .9fr); gap: 16px; align-items: start; }
+    .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; min-width: 0; }
+    .panel-head { padding: 18px 20px 13px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .panel-title { font-size: 17px; font-weight: 850; letter-spacing: -.025em; margin: 0; }
+    .panel-sub { color: var(--muted); font-size: 12px; line-height: 1.45; margin: 5px 0 0; }
+    #map { height: 440px; width: 100%; background: #e9eee9; }
+    .map-tools { display: flex; flex-wrap: wrap; gap: 8px; padding: 13px 16px 15px; border-top: 1px solid var(--line); align-items: center; }
+    .map-hint { color: var(--muted); font-size: 11px; margin-left: auto; }
+    .map-hint strong { color: var(--green); }
+    .form-panel { padding: 18px; }
+    .form-panel h2 { margin: 0; font-size: 17px; letter-spacing: -.025em; }
+    .form-intro { color: var(--muted); margin: 6px 0 16px; font-size: 12px; line-height: 1.5; }
+    .field { margin-bottom: 13px; min-width: 0; }
+    .field label, .field-label { display: block; color: #425249; font-size: 11px; font-weight: 800; margin: 0 0 6px; }
+    .input, .select, .textarea { width: 100%; min-height: 42px; border: 1px solid var(--line); border-radius: 10px; background: #fbfcfa; color: var(--ink); padding: 10px 11px; outline: none; font-size: 13px; }
+    .textarea { min-height: 76px; resize: vertical; }
+    .input:focus, .select:focus, .textarea:focus { border-color: #82a58f; box-shadow: 0 0 0 3px rgba(36, 91, 69, .09); }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .member-pick { max-height: 142px; overflow: auto; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: #fbfcfa; }
+    .member-check { display: flex; gap: 8px; align-items: center; padding: 6px 3px; font-size: 12px; color: #34443b; }
+    .member-check input { accent-color: var(--green); width: 15px; height: 15px; }
+    .member-pick-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+    .text-button { padding: 0; border: 0; background: transparent; color: var(--green); font-size: 11px; font-weight: 800; }
+    .distance-pill { display: flex; justify-content: space-between; align-items: center; background: #f1f6ef; border: 1px solid #e1eadf; border-radius: 11px; padding: 10px 12px; margin: 12px 0 14px; }
+    .distance-pill span { color: var(--muted); font-size: 11px; }
+    .distance-pill strong { font-size: 19px; color: var(--green); letter-spacing: -.04em; }
+    .locked { background: #fbf7eb; border: 1px solid #eee3c6; border-radius: 13px; padding: 14px; color: #76643b; font-size: 12px; line-height: 1.5; }
+    .locked strong { display: block; color: #66552e; margin-bottom: 4px; }
+    .section-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin: 25px 0 12px; }
+    .section-row h2 { margin: 0; font-size: 19px; letter-spacing: -.035em; }
+    .section-row p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .ride-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .ride-card { background: white; border: 1px solid var(--line); border-radius: 16px; padding: 15px; min-width: 0; }
+    .ride-card-top { display: flex; justify-content: space-between; gap: 9px; align-items: flex-start; }
+    .date-chip { background: var(--green-2); color: var(--green); font-size: 10px; font-weight: 850; padding: 6px 8px; border-radius: 8px; white-space: nowrap; }
+    .ride-card h3 { font-size: 15px; letter-spacing: -.02em; margin: 10px 0 5px; line-height: 1.25; }
+    .ride-meta { color: var(--muted); font-size: 11px; line-height: 1.6; }
+    .ride-progress { height: 6px; background: #edf1ed; border-radius: 99px; overflow: hidden; margin: 12px 0 7px; }
+    .ride-progress span { display: block; height: 100%; background: #75a887; border-radius: inherit; }
+    .ride-foot { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 10px; }
+    .ride-actions { display: flex; gap: 7px; margin-top: 13px; flex-wrap: wrap; }
+    .ride-actions .btn { min-height: 34px; padding: 6px 9px; font-size: 11px; }
+    .empty { padding: 24px; color: var(--muted); background: white; border: 1px dashed #cbd8ce; border-radius: 14px; font-size: 13px; text-align: center; }
+    .calendar-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(280px, .85fr); gap: 16px; }
+    .calendar-panel { padding: 18px; }
+    .calendar-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px; }
+    .calendar-toolbar h2 { margin: 0; font-size: 18px; letter-spacing: -.03em; }
+    .calendar-arrows { display: flex; gap: 6px; }
+    .calendar-arrows .btn { min-width: 38px; min-height: 36px; padding: 5px; }
+    .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+    .weekday { text-align: center; color: var(--muted); font-size: 10px; font-weight: 800; padding: 7px 0; }
+    .day { min-height: 70px; border: 1px solid #edf1ed; border-radius: 10px; background: #fcfdfb; padding: 7px; text-align: left; color: var(--ink); position: relative; }
+    .day:hover { border-color: #a9c1b0; }
+    .day.outside { color: #b5bdb8; background: #f7f9f6; }
+    .day.selected { border: 2px solid var(--green); background: #f0f7f1; padding: 6px; }
+    .day.today .day-num { color: var(--green); font-weight: 900; }
+    .day-num { font-size: 12px; font-weight: 700; }
+    .day-dots { display: flex; gap: 3px; margin-top: 7px; flex-wrap: wrap; }
+    .day-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--orange); }
+    .day-count { font-size: 9px; color: var(--green); margin-top: 4px; }
+    .agenda-panel { padding: 18px; }
+    .agenda-panel h2 { margin: 0 0 5px; font-size: 17px; }
+    .agenda-date { color: var(--muted); font-size: 11px; margin-bottom: 14px; }
+    .agenda-item { padding: 12px 0; border-top: 1px solid var(--line); }
+    .agenda-item h3 { font-size: 13px; margin: 0 0 5px; }
+    .agenda-item p { color: var(--muted); font-size: 11px; line-height: 1.5; margin: 0; }
+    .agenda-item .btn { margin-top: 9px; min-height: 33px; font-size: 11px; }
+    .members-layout { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 16px; }
+    .member-form-panel, .members-panel { padding: 20px; }
+    .member-form-panel h2, .members-panel h2 { font-size: 17px; margin: 0 0 6px; }
+    .members-list { margin-top: 12px; }
+    .member-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); padding: 12px 0; }
+    .member-person { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .avatar { width: 36px; height: 36px; border-radius: 12px; background: var(--green-2); color: var(--green); display: grid; place-items: center; font-size: 12px; font-weight: 900; flex: 0 0 auto; }
+    .member-name { font-size: 13px; font-weight: 800; }
+    .member-state { font-size: 10px; color: var(--muted); margin-top: 3px; }
+    .status-pill { border-radius: 999px; padding: 5px 8px; font-size: 10px; font-weight: 800; display: inline-block; }
+    .status-YES { background: #e4f3e7; color: #2d7146; }
+    .status-NO { background: #fae9e7; color: #a64c43; }
+    .status-MAYBE { background: #fff2d9; color: #926b22; }
+    .status-INVITED { background: #eef1ee; color: #6b776e; }
+    .status-OWNER { background: #e7edf7; color: #456184; }
+    .ride-detail { display: none; margin-top: 14px; padding: 17px; border: 1px solid var(--line); border-radius: 15px; background: white; }
+    .ride-detail.show { display: block; }
+    .detail-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+    .detail-head h3 { margin: 0; font-size: 17px; }
+    .detail-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 9px; margin: 13px 0; }
+    .detail-cell { background: #f6f8f5; border-radius: 10px; padding: 9px; }
+    .detail-cell span { display: block; color: var(--muted); font-size: 10px; }
+    .detail-cell strong { display: block; font-size: 12px; margin-top: 4px; }
+    .detail-attendees { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; }
+    .detail-attendee { border: 1px solid var(--line); border-radius: 999px; padding: 5px 8px; font-size: 10px; display: inline-flex; gap: 6px; align-items: center; }
+    .detail-attendee .status-pill { padding: 3px 6px; }
+    .notice { display: none; border-radius: 12px; padding: 11px 13px; margin: 0 0 15px; font-size: 12px; line-height: 1.45; }
+    .notice.show { display: block; }
+    .notice.info { background: #edf4ef; color: #315f45; border: 1px solid #d9e8dc; }
+    .notice.error { background: #fff0ee; color: #98463e; border: 1px solid #f1d6d2; }
+    .notice.warn { background: #fff7e5; color: #7b642c; border: 1px solid #f0e5c4; }
+    .footer { color: #87938b; font-size: 10px; margin-top: 26px; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    dialog { border: 0; border-radius: 18px; padding: 0; width: min(420px, calc(100% - 28px)); box-shadow: 0 25px 80px rgba(17, 36, 25, .25); }
+    dialog::backdrop { background: rgba(18, 32, 24, .42); }
+    .dialog-body { padding: 22px; }
+    .dialog-body h2 { margin: 0 0 7px; font-size: 20px; }
+    .dialog-body p { color: var(--muted); font-size: 12px; line-height: 1.5; margin: 0 0 16px; }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+    .organizer-on { color: var(--green); border-color: #a9cbb4; background: #f1f8f2; }
+    .leaflet-container { font: inherit; }
+    @media (max-width: 980px) {
+      .hero { align-items: flex-start; flex-direction: column; }
+      .stats { width: 100%; min-width: 0; }
+      .workspace { grid-template-columns: 1fr; }
+      .calendar-layout, .members-layout { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 700px) {
+      .shell { padding: 14px 12px 28px; }
+      .topbar { align-items: flex-start; }
+      .connection { display: none; }
+      .brand-mark { width: 40px; height: 40px; }
+      .brand-name { font-size: 16px; }
+      .hero { margin-top: 25px; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #map { height: 340px; }
+      .ride-grid { grid-template-columns: 1fr; }
+      .day { min-height: 55px; padding: 5px; }
+      .day.selected { padding: 4px; }
+      .day-count { display: none; }
+      .calendar-grid { gap: 3px; }
+      .detail-grid { grid-template-columns: 1fr 1fr; }
+      .map-hint { width: 100%; margin: 2px 0 0; }
+      .panel-head { padding: 15px 15px 11px; }
+    }
+    @media (max-width: 380px) {
+      .two-col { grid-template-columns: 1fr; gap: 0; }
+      .top-actions .btn { padding: 8px 10px; font-size: 11px; }
+      .weekday { font-size: 9px; }
+      .day { min-height: 48px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell" id="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">↗</div>
+        <div>
+          <div class="brand-name">RODADAS</div>
+          <div class="brand-sub">club de ciclismo</div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span class="connection" id="connectionLabel">Conectando…</span>
+        <button class="btn" id="adminButton" type="button">🔐 Modo organizador</button>
+      </div>
+    </header>
+
+    <div id="notice" class="notice" role="status" aria-live="polite"></div>
+
+    <section class="hero">
+      <div>
+        <p class="eyebrow">Planificá · Compartí · Salí a rodar</p>
+        <h1>El próximo kilómetro<br>se organiza acá.</h1>
+        <p class="hero-copy">Creá recorridos sobre el mapa, organizá las fechas de salida y seguí las confirmaciones del grupo desde un mismo lugar.</p>
+      </div>
+      <div class="stats" aria-label="Resumen del grupo">
+        <div class="stat"><div class="stat-num" id="statRides">0</div><div class="stat-label">Próximas rodadas</div></div>
+        <div class="stat"><div class="stat-num" id="statKm">0</div><div class="stat-label">Km programados</div></div>
+        <div class="stat"><div class="stat-num" id="statMembers">0</div><div class="stat-label">Miembros activos</div></div>
+        <div class="stat"><div class="stat-num" id="statConfirmed">0</div><div class="stat-label">Confirmaciones</div></div>
+      </div>
+    </section>
+
+    <nav class="tabs" aria-label="Secciones de la aplicación">
+      <button class="tab active" data-tab="routes" type="button">🗺️ Rutas y rodadas</button>
+      <button class="tab" data-tab="calendar" type="button">📅 Calendario</button>
+      <button class="tab" data-tab="members" type="button">👥 Miembros</button>
+    </nav>
+
+    <section class="page active" id="page-routes">
+      <div class="workspace">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title">Trazá el recorrido</h2>
+              <p class="panel-sub">Activá el dibujo y marcá puntos siguiendo el camino. La distancia se calcula automáticamente.</p>
+            </div>
+            <span class="date-chip" id="pointCount">0 puntos</span>
+          </div>
+          <div id="map" role="application" aria-label="Mapa para dibujar el recorrido de ciclismo"></div>
+          <div class="map-tools">
+            <button class="btn btn-primary" id="drawButton" type="button">＋ Dibujar ruta</button>
+            <button class="btn" id="undoPoint" type="button" disabled>↶ Deshacer</button>
+            <button class="btn" id="clearRoute" type="button" disabled>Limpiar</button>
+            <button class="btn btn-soft" id="exportGpx" type="button" disabled>⇩ Exportar GPX</button>
+            <span class="map-hint" id="mapHint">Tocá <strong>“Dibujar ruta”</strong> y luego el mapa.</span>
+          </div>
+        </section>
+
+        <aside class="panel form-panel">
+          <div id="rideFormArea">
+            <h2>Nueva rodada</h2>
+            <p class="form-intro">Completá los datos de la salida. Al guardar, se crea un evento en el calendario compartido y se envían las invitaciones.</p>
+            <div class="field">
+              <label for="rideTitle">Nombre de la rodada</label>
+              <input class="input" id="rideTitle" maxlength="100" placeholder="Ej. Costanera + Garupá">
+            </div>
+            <div class="field">
+              <label for="meetingPoint">Punto de encuentro</label>
+              <input class="input" id="meetingPoint" maxlength="180" placeholder="Ej. Monumento al ciclista, Posadas">
+            </div>
+            <div class="two-col">
+              <div class="field"><label for="rideDate">Fecha</label><input class="input" id="rideDate" type="date"></div>
+              <div class="field"><label for="rideType">Modalidad</label><select class="select" id="rideType"><option>Ruta</option><option>Gravel</option><option>MTB</option><option>Paseo</option><option>Cicloturismo</option></select></div>
+            </div>
+            <div class="two-col">
+              <div class="field"><label for="startTime">Hora de encuentro</label><input class="input" id="startTime" type="time" value="07:30"></div>
+              <div class="field"><label for="endTime">Hora estimada de regreso</label><input class="input" id="endTime" type="time" value="12:00"></div>
+            </div>
+            <div class="field">
+              <label for="difficulty">Dificultad estimada</label>
+              <select class="select" id="difficulty"><option>Suave</option><option selected>Moderada</option><option>Exigente</option><option>Muy exigente</option></select>
+            </div>
+            <div class="field">
+              <label for="rideNotes">Detalles para el grupo (opcional)</label>
+              <textarea class="textarea" id="rideNotes" maxlength="1200" placeholder="Ritmo, paradas, qué llevar, recomendaciones…"></textarea>
+            </div>
+            <div class="field">
+              <div class="member-pick-head"><span class="field-label" style="margin:0">Invitar a</span><button class="text-button" id="selectAllMembers" type="button">Seleccionar todos</button></div>
+              <div class="member-pick" id="memberPicker"><div class="panel-sub">Cargando miembros…</div></div>
+            </div>
+            <div class="distance-pill"><span>Distancia del recorrido dibujado</span><strong id="distanceValue">0,0 km</strong></div>
+            <button class="btn btn-primary" id="saveRide" type="button" style="width:100%">Crear rodada y enviar invitaciones →</button>
+            <p class="panel-sub" style="margin-top:10px">Las respuestas se actualizan desde Google Calendar cuando los invitados aceptan o rechazan.</p>
+          </div>
+          <div id="rideLocked" class="locked" style="display:none">
+            <strong>🔒 Área de organización</strong>
+            Para crear rodadas o administrar miembros necesitás ingresar al modo organizador con el PIN del grupo. El resto de los miembros puede consultar los recorridos y las confirmaciones.
+          </div>
+        </aside>
+      </div>
+
+      <div id="rideDetail" class="ride-detail" aria-live="polite"></div>
+      <div class="section-row">
+        <div><h2>Próximas rodadas</h2><p>Recorridos guardados e invitaciones del grupo.</p></div>
+        <button class="btn btn-soft" id="refreshButton" type="button">↻ Actualizar respuestas</button>
+      </div>
+      <div class="ride-grid" id="rideGrid"><div class="empty">Cargando rodadas…</div></div>
+    </section>
+
+    <section class="page" id="page-calendar">
+      <div class="calendar-layout">
+        <section class="panel calendar-panel">
+          <div class="calendar-toolbar">
+            <h2 id="monthLabel">Mes</h2>
+            <div class="calendar-arrows"><button class="btn" id="prevMonth" type="button" aria-label="Mes anterior">‹</button><button class="btn" id="nextMonth" type="button" aria-label="Mes siguiente">›</button></div>
+          </div>
+          <div class="calendar-grid" id="calendarGrid"></div>
+        </section>
+        <aside class="panel agenda-panel">
+          <h2>Agenda de rodadas</h2>
+          <div class="agenda-date" id="agendaDate">Elegí un día del calendario.</div>
+          <div id="agendaItems"><div class="empty">No hay rodadas para mostrar.</div></div>
+        </aside>
+      </div>
+      <div id="calendarRideDetail" class="ride-detail"></div>
+    </section>
+
+    <section class="page" id="page-members">
+      <div class="members-layout">
+        <section class="panel member-form-panel">
+          <div id="memberFormArea">
+            <h2>Sumar un miembro</h2>
+            <p class="panel-sub" style="margin-bottom:16px">Ingresá nombre y correo de Google. Ese correo recibirá las invitaciones de Calendar.</p>
+            <div class="field"><label for="memberName">Nombre</label><input class="input" id="memberName" maxlength="90" placeholder="Nombre y apellido"></div>
+            <div class="field"><label for="memberEmail">Correo de Google</label><input class="input" id="memberEmail" type="email" maxlength="160" placeholder="persona@gmail.com"></div>
+            <div class="field"><label for="memberPhone">Teléfono (opcional)</label><input class="input" id="memberPhone" maxlength="40" placeholder="Código de área + número"></div>
+            <button class="btn btn-primary" id="addMember" type="button">＋ Agregar miembro</button>
+          </div>
+          <div id="memberLocked" class="locked" style="display:none"><strong>🔒 Administración de miembros</strong>Ingresá al modo organizador para agregar, activar o pausar miembros.</div>
+        </section>
+        <section class="panel members-panel">
+          <h2>Miembros del grupo</h2>
+          <p class="panel-sub">La lista muestra quiénes están habilitados para recibir nuevas invitaciones.</p>
+          <div class="members-list" id="membersList"><div class="empty">Cargando miembros…</div></div>
+        </section>
+      </div>
+    </section>
+
+    <footer class="footer"><span>Rodadas · Organización de ciclismo</span><span>Mapas © OpenStreetMap contributors · Rutas exportables en GPX</span></footer>
+  </main>
+
+  <dialog id="adminDialog">
+    <form method="dialog" class="dialog-body" id="adminForm">
+      <h2>Modo organizador</h2>
+      <p>Ingresá el PIN privado del grupo para crear rodadas y administrar miembros.</p>
+      <div class="field"><label for="adminPinInput">PIN de organización</label><input class="input" id="adminPinInput" type="password" autocomplete="current-password" placeholder="Tu PIN" required></div>
+      <div class="dialog-actions"><button class="btn" value="cancel" type="button" id="cancelAdmin">Cancelar</button><button class="btn btn-primary" id="unlockAdmin" type="submit">Ingresar</button></div>
+    </form>
+  </dialog>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const INITIAL_RIDE_ID = "";
+    const IS_GOOGLE_APPS_SCRIPT = typeof google !== 'undefined' && google.script && google.script.run;
+    const LOCAL_KEY = 'rodadas_demo_data_v1';
+    let appData = { setup: true, members: [], rides: [] };
+    let adminPin = '';
+    let isAdmin = false;
+    let activeTab = 'routes';
+    let map = null;
+    let routeLayer = null;
+    let routePoints = [];
+    let drawMode = false;
+    let selectedRideId = '';
+    let calendarMonth = new Date();
+    let selectedDate = dateKey(new Date());
+
+    const $ = id => document.getElementById(id);
+    const escapeHtml = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    function dateKey(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+    function parseDateKey(key) {
+      const [y,m,d] = String(key).split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+    function formatDate(key, options) {
+      const d = parseDateKey(key);
+      return new Intl.DateTimeFormat('es-AR', options || { day:'numeric', month:'long', year:'numeric' }).format(d);
+    }
+    function todayPlus(days) {
+      const d = new Date(); d.setDate(d.getDate() + days); return dateKey(d);
+    }
+    function showNotice(message, kind='info') {
+      const node = $('notice'); node.textContent = message; node.className = `notice show ${kind}`;
+      window.clearTimeout(showNotice.timer);
+      showNotice.timer = window.setTimeout(() => { node.className = 'notice'; }, 6500);
+    }
+    function statusText(status) {
+      return ({YES:'Confirmó', NO:'No asiste', MAYBE:'Tal vez', INVITED:'Pendiente', OWNER:'Organizador'})[status] || 'Pendiente';
+    }
+    function statusClass(status) { return `status-${['YES','NO','MAYBE','INVITED','OWNER'].includes(status) ? status : 'INVITED'}`; }
+    function activeMembers() { return (appData.members || []).filter(m => m.active); }
+    function orderedRides() { return [...(appData.rides || [])].sort((a,b) => (a.date + a.startTime).localeCompare(b.date + b.startTime)); }
+    function isUpcoming(ride) { return ride.date >= dateKey(new Date()); }
+
+    function seedDemoData() {
+      const demoDate = todayPlus(5);
+      return {
+        setup: true,
+        calendarName: 'Rodadas de ciclismo (demo)',
+        members: [
+          {id:'m1', name:'Lucía Fernández', active:true},
+          {id:'m2', name:'Martín Benítez', active:true},
+          {id:'m3', name:'Sofía Acosta', active:true},
+          {id:'m4', name:'Nicolás Ramírez', active:true}
+        ],
+        rides: [{
+          id:'demo-ride-1', title:'Costanera y vuelta por Garupá', date:demoDate,
+          startTime:'07:30', endTime:'11:30', meetingPoint:'Monumento al ciclista, Posadas',
+          distanceKm:10.9, type:'Ruta', difficulty:'Moderada', notes:'Ritmo conversable. Llevar agua y cámara de repuesto.',
+          coords:[{lat:-27.3625,lng:-55.9002},{lat:-27.3710,lng:-55.8875},{lat:-27.3950,lng:-55.8660},{lat:-27.4140,lng:-55.8460},{lat:-27.3990,lng:-55.8720}],
+          calendarUrl:'', attendees:[
+            {memberId:'m1',name:'Lucía Fernández',status:'YES'},
+            {memberId:'m2',name:'Martín Benítez',status:'MAYBE'},
+            {memberId:'m3',name:'Sofía Acosta',status:'INVITED'},
+            {memberId:'m4',name:'Nicolás Ramírez',status:'YES'}
+          ], confirmed:2, maybe:1, pending:1, declined:0
+        }]
+      };
+    }
+    function loadLocalData() {
+      try {
+        const raw = localStorage.getItem(LOCAL_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      const seed = seedDemoData();
+      saveLocalData(seed);
+      return seed;
+    }
+    function saveLocalData(data) {
+      try { localStorage.setItem(LOCAL_KEY, JSON.stringify(data)); } catch (e) {}
+    }
+    function rpc(method, args, success) {
+      const fail = err => showNotice((err && err.message) ? err.message : 'Ocurrió un error al comunicarse con el servidor.', 'error');
+      if (IS_GOOGLE_APPS_SCRIPT) {
+        const runner = google.script.run.withSuccessHandler(success).withFailureHandler(fail);
+        if (method === 'getInitialData') runner.getInitialData();
+        else if (method === 'verifyAdmin') runner.verifyAdmin(...args);
+        else if (method === 'saveRide') runner.saveRide(...args);
+        else if (method === 'saveMember') runner.saveMember(...args);
+        else if (method === 'setMemberActive') runner.setMemberActive(...args);
+        else if (method === 'deleteRide') runner.deleteRide(...args);
+        return;
+      }
+      const data = loadLocalData();
+      window.setTimeout(() => {
+        try {
+          let result;
+          if (method === 'getInitialData') result = data;
+          if (method === 'verifyAdmin') result = String(args[0] || '') === 'bici12345';
+          if (method === 'saveRide') {
+            const d = args[0];
+            if (String(args[1]) !== 'bici12345') throw new Error('PIN incorrecto. En la vista de demostración usá bici12345.');
+            const invited = data.members.filter(m => m.active && d.memberIds.includes(m.id));
+            result = { id:'demo-' + Date.now(), title:d.title, date:d.date, startTime:d.startTime, endTime:d.endTime,
+              meetingPoint:d.meetingPoint, distanceKm:d.distanceKm, type:d.type, difficulty:d.difficulty,
+              notes:d.notes, coords:d.coords, calendarUrl:'', attendees:invited.map(m => ({memberId:m.id,name:m.name,status:'INVITED'})),
+              confirmed:0, declined:0, maybe:0, pending:invited.length };
+            data.rides.push(result); saveLocalData(data);
+          }
+          if (method === 'saveMember') {
+            const d = args[0];
+            if (String(args[1]) !== 'bici12345') throw new Error('PIN incorrecto.');
+            const id = 'm-' + Date.now(); result = {id:id,name:d.name,active:true};
+            data.members.push(result); saveLocalData(data);
+          }
+          if (method === 'setMemberActive') {
+            if (String(args[2]) !== 'bici12345') throw new Error('PIN incorrecto.');
+            const member = data.members.find(m => m.id === args[0]); if (!member) throw new Error('No se encontró el miembro.');
+            member.active = Boolean(args[1]); saveLocalData(data); result = {ok:true};
+          }
+          if (method === 'deleteRide') {
+            if (String(args[1]) !== 'bici12345') throw new Error('PIN incorrecto.');
+            data.rides = data.rides.filter(r => r.id !== args[0]); saveLocalData(data); result = {ok:true};
+          }
+          success(result);
+        } catch (e) { fail(e); }
+      }, 160);
+    }
+
+    function initMap() {
+      if (!window.L) {
+        showNotice('No se pudo cargar el mapa. Revisá tu conexión a Internet y recargá la página.', 'error');
+        return;
+      }
+      map = L.map('map', { scrollWheelZoom:true }).setView([-27.367, -55.896], 12);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom:19,
+        attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>'
+      }).addTo(map);
+      routeLayer = L.layerGroup().addTo(map);
+      map.on('click', e => {
+        if (!drawMode) return;
+        routePoints.push({lat:Number(e.latlng.lat.toFixed(6)), lng:Number(e.latlng.lng.toFixed(6))});
+        renderDrawnRoute();
+      });
+      setTimeout(() => map.invalidateSize(), 250);
+    }
+    function setDrawMode(active) {
+      drawMode = Boolean(active);
+      $('drawButton').textContent = drawMode ? '✓ Finalizar dibujo' : '＋ Dibujar ruta';
+      $('drawButton').classList.toggle('btn-primary', !drawMode);
+      $('drawButton').classList.toggle('btn-soft', drawMode);
+      $('mapHint').innerHTML = drawMode ? 'Hacé clic en el mapa para sumar puntos al trazado.' : 'Tocá <strong>“Dibujar ruta”</strong> y luego el mapa.';
+      $('map').style.cursor = drawMode ? 'crosshair' : '';
+    }
+    function renderDrawnRoute(fit=false) {
+      if (!routeLayer) return;
+      routeLayer.clearLayers();
+      if (routePoints.length) {
+        if (routePoints.length > 1) L.polyline(routePoints.map(p => [p.lat,p.lng]), {color:'#245b45',weight:5,opacity:.9,lineCap:'round',lineJoin:'round'}).addTo(routeLayer);
+        routePoints.forEach((p,i) => L.circleMarker([p.lat,p.lng], {radius:i === 0 || i === routePoints.length-1 ? 7 : 4, color:'#fff',weight:2,fillColor:i===0?'#e78a48':'#245b45',fillOpacity:1}).addTo(routeLayer));
+        if (fit && routePoints.length > 1) map.fitBounds(L.latLngBounds(routePoints.map(p => [p.lat,p.lng])).pad(.18));
+      }
+      $('pointCount').textContent = `${routePoints.length} punto${routePoints.length === 1 ? '' : 's'}`;
+      $('undoPoint').disabled = routePoints.length === 0;
+      $('clearRoute').disabled = routePoints.length === 0;
+      $('exportGpx').disabled = routePoints.length < 2;
+      $('distanceValue').textContent = `${routeDistance(routePoints).toFixed(1).replace('.', ',')} km`;
+    }
+    function routeDistance(points) {
+      let km = 0;
+      for (let i=1; i<points.length; i++) {
+        const rad = n => n * Math.PI / 180;
+        const p1=points[i-1], p2=points[i];
+        const dLat=rad(p2.lat-p1.lat), dLon=rad(p2.lng-p1.lng);
+        const a=Math.sin(dLat/2)**2 + Math.cos(rad(p1.lat))*Math.cos(rad(p2.lat))*Math.sin(dLon/2)**2;
+        km += 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+      }
+      return km;
+    }
+    function resetRoute() { routePoints = []; setDrawMode(false); renderDrawnRoute(); }
+    function loadRideOnMap(ride) {
+      if (!ride || !Array.isArray(ride.coords)) return;
+      routePoints = ride.coords.map(p => ({lat:Number(p.lat),lng:Number(p.lng)}));
+      setDrawMode(false); renderDrawnRoute(true);
+      selectedRideId = ride.id;
+      renderRideDetail(ride, 'rideDetail');
+      showTab('routes');
+      setTimeout(() => map && map.invalidateSize(), 150);
+    }
+    function downloadGPX(rideOrDraft) {
+      const points = rideOrDraft.coords || routePoints;
+      if (!points || points.length < 2) { showNotice('El recorrido necesita al menos dos puntos para exportar.', 'warn'); return; }
+      const name = rideOrDraft.title || $('rideTitle').value || 'Recorrido ciclista';
+      const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      const trk = points.map(p => `<trkpt lat="${Number(p.lat)}" lon="${Number(p.lng)}"><ele>0</ele></trkpt>`).join('');
+      const xml = `<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Rodadas" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${esc(name)}</name><trkseg>${trk}</trkseg></trk></gpx>`;
+      const blob = new Blob([xml], {type:'application/gpx+xml;charset=utf-8'});
+      const url = URL.createObjectURL(blob); const a = document.createElement('a');
+      a.href = url; a.download = name.toLowerCase().replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'') + '.gpx';
+      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    }
+
+    function showTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      $(`page-${tab}`).classList.add('active');
+      if (tab === 'routes' && map) setTimeout(() => map.invalidateSize(), 120);
+      if (tab === 'calendar') renderCalendar();
+    }
+    function setAdminMode(value, pin='') {
+      isAdmin = Boolean(value); adminPin = isAdmin ? pin : '';
+      $('adminButton').textContent = isAdmin ? '✓ Organizador activo' : '🔐 Modo organizador';
+      $('adminButton').classList.toggle('organizer-on', isAdmin);
+      $('rideFormArea').style.display = isAdmin ? 'block' : 'none';
+      $('rideLocked').style.display = isAdmin ? 'none' : 'block';
+      $('memberFormArea').style.display = isAdmin ? 'block' : 'none';
+      $('memberLocked').style.display = isAdmin ? 'none' : 'block';
+      renderMembers();
+    }
+    function loadData() {
+      $('connectionLabel').innerHTML = IS_GOOGLE_APPS_SCRIPT ? '<strong>Google Calendar + Sheets</strong>' : '<strong>Vista de demostración</strong>';
+      rpc('getInitialData', [], data => {
+        appData = data || {setup:false,members:[],rides:[]};
+        if (!appData.setup && IS_GOOGLE_APPS_SCRIPT) {
+          showNotice('La aplicación todavía no está inicializada. El organizador debe ejecutar setupProject() desde el editor de Apps Script.', 'warn');
+        }
+        renderAll();
+        if (INITIAL_RIDE_ID) {
+          const ride = appData.rides.find(r => r.id === INITIAL_RIDE_ID);
+          if (ride) loadRideOnMap(ride);
+        }
+      });
+    }
+    function renderAll() {
+      renderStats(); renderMemberPicker(); renderRideCards(); renderCalendar(); renderMembers();
+    }
+    function renderStats() {
+      const future = orderedRides().filter(isUpcoming);
+      const km = future.reduce((sum,r) => sum + (Number(r.distanceKm)||0),0);
+      const confirmed = future.reduce((sum,r) => sum + (r.attendees||[]).filter(a=>a.status==='YES').length,0);
+      $('statRides').textContent = future.length;
+      $('statKm').textContent = km.toFixed(0);
+      $('statMembers').textContent = activeMembers().length;
+      $('statConfirmed').textContent = confirmed;
+    }
+    function renderMemberPicker() {
+      const current = [...document.querySelectorAll('.member-check input:checked')].map(n=>n.value);
+      const members = activeMembers();
+      if (!members.length) { $('memberPicker').innerHTML = '<div class="panel-sub">Todavía no hay miembros activos. Agregalos desde la pestaña Miembros.</div>'; return; }
+      $('memberPicker').innerHTML = members.map(m => `<label class="member-check"><input type="checkbox" value="${escapeHtml(m.id)}" ${current.length ? (current.includes(m.id)?'checked':'') : 'checked'}><span>${escapeHtml(m.name)}</span></label>`).join('');
+    }
+    function renderRideCards() {
+      const rides = orderedRides().filter(isUpcoming);
+      if (!rides.length) { $('rideGrid').innerHTML = '<div class="empty">Todavía no hay rodadas programadas. Cuando el organizador cree una, aparecerá acá.</div>'; return; }
+      $('rideGrid').innerHTML = rides.map(r => {
+        const attendees = r.attendees || [];
+        const confirmed = attendees.filter(a=>a.status==='YES').length;
+        const total = attendees.length;
+        const percent = total ? confirmed / total * 100 : 0;
+        return `<article class="ride-card"><div class="ride-card-top"><span class="date-chip">${escapeHtml(formatDate(r.date,{weekday:'short',day:'numeric',month:'short'}))}</span><span class="status-pill status-INVITED">${escapeHtml(r.type || 'Rodada')}</span></div><h3>${escapeHtml(r.title)}</h3><div class="ride-meta">${escapeHtml(r.startTime)} hs · ${Number(r.distanceKm).toFixed(1).replace('.',',')} km<br>${escapeHtml(r.meetingPoint)}</div><div class="ride-progress"><span style="width:${percent}%"></span></div><div class="ride-foot"><span>${confirmed} confirmados de ${total}</span><span>${attendees.filter(a=>a.status==='INVITED').length} pendientes</span></div><div class="ride-actions"><button class="btn btn-soft" type="button" data-action="map" data-id="${escapeHtml(r.id)}">Ver recorrido</button><button class="btn" type="button" data-action="detail" data-id="${escapeHtml(r.id)}">Participantes</button></div></article>`;
+      }).join('');
+      $('rideGrid').querySelectorAll('button[data-action]').forEach(btn => btn.addEventListener('click', () => {
+        const ride = appData.rides.find(r=>r.id===btn.dataset.id); if (!ride) return;
+        if (btn.dataset.action === 'map') loadRideOnMap(ride); else { selectedRideId = ride.id; renderRideDetail(ride,'rideDetail'); $('rideDetail').scrollIntoView({behavior:'smooth',block:'nearest'}); }
+      }));
+    }
+    function renderRideDetail(ride, targetId) {
+      const node = $(targetId); if (!ride) { node.className='ride-detail'; node.innerHTML=''; return; }
+      const attendees = ride.attendees || [];
+      const badges = attendees.length ? attendees.map(a=>`<span class="detail-attendee">${escapeHtml(a.name)} <span class="status-pill ${statusClass(a.status)}">${escapeHtml(statusText(a.status))}</span></span>`).join('') : '<span class="panel-sub">No hay invitados registrados para esta salida.</span>';
+      node.className = 'ride-detail show';
+      node.innerHTML = `<div class="detail-head"><div><p class="eyebrow">Detalle de la rodada</p><h3>${escapeHtml(ride.title)}</h3><p class="panel-sub">${escapeHtml(formatDate(ride.date))} · ${escapeHtml(ride.startTime)} a ${escapeHtml(ride.endTime)} hs · ${Number(ride.distanceKm).toFixed(1)} km</p></div><button class="btn btn-quiet" type="button" id="closeRideDetail">✕</button></div><div class="detail-grid"><div class="detail-cell"><span>Encuentro</span><strong>${escapeHtml(ride.meetingPoint)}</strong></div><div class="detail-cell"><span>Modalidad</span><strong>${escapeHtml(ride.type)} · ${escapeHtml(ride.difficulty)}</strong></div><div class="detail-cell"><span>Asistencia</span><strong>${attendees.filter(a=>a.status==='YES').length} confirmados / ${attendees.length} invitados</strong></div></div>${ride.notes?`<p class="panel-sub">${escapeHtml(ride.notes)}</p>`:''}<div class="field-label">Participantes</div><div class="detail-attendees">${badges}</div><div class="ride-actions"><button class="btn btn-soft" type="button" id="detailShowMap">Ver recorrido en mapa</button><button class="btn" type="button" id="detailGpx">Exportar GPX</button><a class="btn" href="${escapeHtml(ride.calendarUrl || 'https://calendar.google.com/calendar/u/0/r')}" target="_blank" rel="noopener">Abrir Calendar ↗</a>${isAdmin?'<button class="btn btn-danger" type="button" id="detailDelete">Eliminar rodada</button>':''}</div>`;
+      $('closeRideDetail').addEventListener('click',()=>{node.className='ride-detail';node.innerHTML='';});
+      $('detailShowMap').addEventListener('click',()=>loadRideOnMap(ride));
+      $('detailGpx').addEventListener('click',()=>downloadGPX(ride));
+      if (isAdmin) $('detailDelete').addEventListener('click',()=>deleteRideAction(ride));
+    }
+    function renderCalendar() {
+      const y=calendarMonth.getFullYear(), m=calendarMonth.getMonth();
+      $('monthLabel').textContent = new Intl.DateTimeFormat('es-AR',{month:'long',year:'numeric'}).format(new Date(y,m,1));
+      const days=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+      const first=new Date(y,m,1); const offset=(first.getDay()+6)%7;
+      const start=new Date(y,m,1-offset);
+      const ridesByDate={};
+      appData.rides.forEach(r=>{ (ridesByDate[r.date] ||= []).push(r); });
+      let html=days.map(d=>`<div class="weekday">${d}</div>`).join('');
+      for(let i=0;i<42;i++){
+        const d=new Date(start); d.setDate(start.getDate()+i); const key=dateKey(d);
+        const events=ridesByDate[key]||[];
+        const cls=['day',d.getMonth()!==m?'outside':'',key===selectedDate?'selected':'',key===dateKey(new Date())?'today':''].filter(Boolean).join(' ');
+        html+=`<button type="button" class="${cls}" data-date="${key}" aria-label="${escapeHtml(formatDate(key))}${events.length?' · '+events.length+' rodadas':''}"><span class="day-num">${d.getDate()}</span>${events.length?`<div class="day-dots">${events.slice(0,4).map(()=>'<i class="day-dot"></i>').join('')}</div><div class="day-count">${events.length} rodada${events.length===1?'':'s'}</div>`:''}</button>`;
+      }
+      $('calendarGrid').innerHTML=html;
+      $('calendarGrid').querySelectorAll('button[data-date]').forEach(b=>b.addEventListener('click',()=>{selectedDate=b.dataset.date;renderCalendar();}));
+      $('agendaDate').textContent=formatDate(selectedDate,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+      const selectedRides=orderedRides().filter(r=>r.date===selectedDate);
+      if(!selectedRides.length){$('agendaItems').innerHTML='<div class="empty">No hay rodadas programadas para este día.</div>';return;}
+      $('agendaItems').innerHTML=selectedRides.map(r=>`<article class="agenda-item"><h3>${escapeHtml(r.title)}</h3><p>${escapeHtml(r.startTime)} hs · ${Number(r.distanceKm).toFixed(1)} km · ${escapeHtml(r.meetingPoint)}<br>${(r.attendees||[]).filter(a=>a.status==='YES').length} confirmados de ${(r.attendees||[]).length} invitados</p><button class="btn btn-soft" type="button" data-agenda-id="${escapeHtml(r.id)}">Ver detalles y recorrido</button></article>`).join('');
+      $('agendaItems').querySelectorAll('[data-agenda-id]').forEach(b=>b.addEventListener('click',()=>{const ride=appData.rides.find(r=>r.id===b.dataset.agendaId);if(ride){selectedRideId=ride.id;renderRideDetail(ride,'calendarRideDetail');$('calendarRideDetail').scrollIntoView({behavior:'smooth',block:'nearest'});}}));
+    }
+    function renderMembers() {
+      const members=appData.members||[];
+      if(!members.length){$('membersList').innerHTML='<div class="empty">Todavía no hay miembros cargados.</div>';return;}
+      $('membersList').innerHTML=members.map(m=>`<div class="member-row"><div class="member-person"><div class="avatar">${escapeHtml(m.name.split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase())}</div><div><div class="member-name">${escapeHtml(m.name)}</div><div class="member-state">${m.active?'Miembro activo':'Pausado · no recibe nuevas invitaciones'}</div></div></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end"><span class="status-pill ${m.active?'status-YES':'status-INVITED'}">${m.active?'Activo':'Pausado'}</span>${isAdmin?`<button class="btn" style="min-height:33px;font-size:10px;padding:5px 8px" type="button" data-toggle-member="${escapeHtml(m.id)}" data-active="${m.active?'0':'1'}">${m.active?'Pausar':'Reactivar'}</button>`:''}</div></div>`).join('');
+      $('membersList').querySelectorAll('[data-toggle-member]').forEach(b=>b.addEventListener('click',()=>toggleMember(b.dataset.toggleMember,b.dataset.active==='1')));
+    }
+
+    function saveRideAction() {
+      if(!isAdmin){showNotice('Necesitás el PIN de organizador para crear rodadas.','warn');return;}
+      if(routePoints.length<2){showNotice('Primero dibujá el recorrido marcando al menos dos puntos en el mapa.','warn');return;}
+      const title=$('rideTitle').value.trim(), meetingPoint=$('meetingPoint').value.trim(), date=$('rideDate').value;
+      const memberIds=[...document.querySelectorAll('#memberPicker input:checked')].map(n=>n.value);
+      if(!title||!meetingPoint||!date){showNotice('Completá el nombre, el punto de encuentro y la fecha.','warn');return;}
+      const ride={title,meetingPoint,date,startTime:$('startTime').value,endTime:$('endTime').value,type:$('rideType').value,difficulty:$('difficulty').value,notes:$('rideNotes').value.trim(),coords:routePoints.map(p=>({lat:p.lat,lng:p.lng})),distanceKm:Number(routeDistance(routePoints).toFixed(2)),memberIds};
+      $('saveRide').disabled=true; $('saveRide').textContent='Guardando…';
+      rpc('saveRide',[ride,adminPin],saved=>{
+        $('saveRide').disabled=false; $('saveRide').textContent='Crear rodada y enviar invitaciones →';
+        if(saved){appData.rides.push(saved);appData.rides.sort((a,b)=>(a.date+a.startTime).localeCompare(b.date+b.startTime));renderAll();resetRoute();$('rideTitle').value='';$('rideNotes').value='';showNotice(IS_GOOGLE_APPS_SCRIPT?'Rodada creada. Google Calendar enviará las invitaciones a los miembros seleccionados.':'Rodada guardada en esta demostración local. Para sincronizarla con Calendar, instalá la versión de Google Apps Script.','info');}
+      });
+    }
+    function addMemberAction() {
+      if(!isAdmin){showNotice('Necesitás el PIN de organizador.','warn');return;}
+      const name=$('memberName').value.trim(), email=$('memberEmail').value.trim(), phone=$('memberPhone').value.trim();
+      if(!name||!email){showNotice('Completá el nombre y el correo electrónico.','warn');return;}
+      $('addMember').disabled=true;
+      rpc('saveMember',[{name,email,phone},adminPin],member=>{
+        $('addMember').disabled=false;
+        if(member){appData.members.push(member);renderAll();$('memberName').value='';$('memberEmail').value='';$('memberPhone').value='';showNotice(IS_GOOGLE_APPS_SCRIPT?'Miembro agregado. Ya puede recibir invitaciones de las próximas rodadas.':'Miembro agregado a la demostración local.','info');}
+      });
+    }
+    function toggleMember(id, active) {
+      rpc('setMemberActive',[id,active,adminPin],()=>{
+        const member=appData.members.find(m=>m.id===id);if(member)member.active=active;renderAll();
+        showNotice(active?'Miembro reactivado.':'Miembro pausado: no recibirá nuevas invitaciones.','info');
+      });
+    }
+    function deleteRideAction(ride) {
+      if(!isAdmin)return;
+      if(!confirm(`¿Eliminar “${ride.title}”? También se intentará borrar el evento del calendario compartido.`))return;
+      rpc('deleteRide',[ride.id,adminPin],()=>{
+        appData.rides=appData.rides.filter(r=>r.id!==ride.id);$('rideDetail').className='ride-detail';$('rideDetail').innerHTML='';$('calendarRideDetail').className='ride-detail';$('calendarRideDetail').innerHTML='';renderAll();showNotice('Rodada eliminada.','info');
+      });
+    }
+
+    function bindEvents() {
+      document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
+      $('drawButton').addEventListener('click',()=>setDrawMode(!drawMode));
+      $('undoPoint').addEventListener('click',()=>{routePoints.pop();renderDrawnRoute();});
+      $('clearRoute').addEventListener('click',resetRoute);
+      $('exportGpx').addEventListener('click',()=>downloadGPX({title:$('rideTitle').value||'Recorrido ciclista',coords:routePoints}));
+      $('saveRide').addEventListener('click',saveRideAction);
+      $('addMember').addEventListener('click',addMemberAction);
+      $('selectAllMembers').addEventListener('click',()=>document.querySelectorAll('#memberPicker input[type=checkbox]').forEach(c=>c.checked=true));
+      $('refreshButton').addEventListener('click',()=>{rpc('getInitialData',[],data=>{appData=data;renderAll();showNotice('Respuestas actualizadas desde Google Calendar.','info');});});
+      $('prevMonth').addEventListener('click',()=>{calendarMonth.setMonth(calendarMonth.getMonth()-1);renderCalendar();});
+      $('nextMonth').addEventListener('click',()=>{calendarMonth.setMonth(calendarMonth.getMonth()+1);renderCalendar();});
+      $('adminButton').addEventListener('click',()=>{
+        if(isAdmin){setAdminMode(false);showNotice('Saliste del modo organizador.','info');return;}
+        $('adminPinInput').value='';$('adminDialog').showModal();
+      });
+      $('cancelAdmin').addEventListener('click',()=>$('adminDialog').close());
+      $('adminForm').addEventListener('submit',e=>{
+        e.preventDefault();const pin=$('adminPinInput').value;
+        $('unlockAdmin').disabled=true;
+        rpc('verifyAdmin',[pin],ok=>{
+          $('unlockAdmin').disabled=false;$('adminDialog').close();
+          if(ok){setAdminMode(true,pin);showNotice('Modo organizador habilitado.','info');}
+          else if(!IS_GOOGLE_APPS_SCRIPT && pin==='bici12345'){setAdminMode(true,pin);showNotice('Modo organizador de demostración habilitado.','info');}
+          else showNotice('PIN incorrecto. Revisá el PIN de organización.','error');
+        });
+      });
+      $('rideDate').value=todayPlus(1);
+    }
+
+    function startApp() {
+      initMap(); bindEvents(); setAdminMode(false); renderDrawnRoute(); loadData();
+      if(!IS_GOOGLE_APPS_SCRIPT) showNotice('Estás viendo una demostración interactiva. PIN de prueba: bici12345. Los cambios se guardan solo en este navegador.','warn');
+    }
+    startApp();
+  </script>
+</body>
+</html>
