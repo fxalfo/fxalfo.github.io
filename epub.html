@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lector EPUB de Navegador</title>
+    
+    <!-- Librerías necesarias para leer EPUBs -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.1.5/jszip.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/epubjs/dist/epub.min.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #f4f4f4;
+            --text-color: #333;
+            --control-bg: #ffffff;
+            --border-color: #ccc;
+        }
+
+        body.dark-mode {
+            --bg-color: #121212;
+            --text-color: #e0e0e0;
+            --control-bg: #1e1e1e;
+            --border-color: #444;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            overflow: hidden;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        /* Barra de controles superior */
+        #controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 10px 20px;
+            background-color: var(--control-bg);
+            border-bottom: 1px solid var(--border-color);
+            align-items: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            z-index: 100;
+            position: relative;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        #font-size-label {
+            font-size: 13px;
+            min-width: 40px;
+            text-align: center;
+            user-select: none;
+        }
+
+        button, input[type="file"], select {
+            padding: 8px 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        #voice-select {
+            max-width: 210px;
+        }
+
+        button:hover, select:hover {
+            opacity: 0.85;
+        }
+
+        /* Contenedor del libro */
+        #viewer-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: calc(100vh - 64px);
+            position: relative;
+        }
+
+        #viewer {
+            width: 80%;
+            height: 90%;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            background-color: var(--control-bg);
+            border-radius: 5px;
+        }
+
+        /* Botones laterales para pasar de página */
+        .nav-btn {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 24px;
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            padding: 20px;
+            transition: opacity 0.2s;
+        }
+
+        #prev-btn { left: 20px; }
+        #next-btn { right: 20px; }
+
+        /* Botón flotante para salir de pantalla completa */
+        #exit-fullscreen-btn {
+            display: none;
+            position: fixed;
+            top: 14px;
+            right: 18px;
+            z-index: 200;
+            opacity: 0.25;
+            font-size: 13px;
+            padding: 6px 10px;
+            transition: opacity 0.2s;
+        }
+
+        #exit-fullscreen-btn:hover {
+            opacity: 1;
+        }
+
+        /* Modo pantalla completa sin distracciones */
+        body.distraction-free #controls {
+            display: none;
+        }
+
+        body.distraction-free #viewer-container {
+            height: 100vh;
+        }
+
+        body.distraction-free #viewer {
+            width: 88%;
+            height: 94%;
+            box-shadow: none;
+        }
+
+        body.distraction-free .nav-btn {
+            opacity: 0.15;
+        }
+
+        body.distraction-free .nav-btn:hover {
+            opacity: 0.9;
+        }
+
+        body.distraction-free #exit-fullscreen-btn {
+            display: block;
+        }
+
+        /* Filtro UV (Luz azul reducida) */
+        #uv-filter {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background-color: rgba(255, 160, 0, 0.15);
+            pointer-events: none;
+            mix-blend-mode: multiply;
+            z-index: 9999;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Capa del Filtro UV -->
+    <div id="uv-filter"></div>
+
+    <!-- Botón discreto para salir del modo sin distracciones -->
+    <button id="exit-fullscreen-btn" title="Salir de pantalla completa (Esc)">Salir ✕</button>
+
+    <!-- Controles -->
+    <div id="controls">
+        <input type="file" id="file-input" accept=".epub">
+        <button id="toggle-layout">Cambiar a 2 Páginas</button>
+        
+        <div class="control-group">
+            <button id="font-decrease" title="Reducir tamaño de texto">A-</button>
+            <span id="font-size-label">100%</span>
+            <button id="font-increase" title="Aumentar tamaño de texto">A+</button>
+        </div>
+
+        <button id="toggle-dark">Modo Oscuro</button>
+        <button id="toggle-uv">Activar Filtro UV</button>
+        <button id="toggle-fullscreen">Pantalla Completa</button>
+
+        <!-- Controles de Lectura en Voz Alta -->
+        <div class="control-group">
+            <button id="tts-play-pause" title="Leer en voz alta">▶ Leer</button>
+            <button id="tts-stop" title="Detener lectura">⏹</button>
+            <select id="voice-select" title="Seleccionar voz en español">
+                <option value="">Cargando voces...</option>
+            </select>
+        </div>
+    </div>
+
+    <!-- Visor -->
+    <div id="viewer-container">
+        <button id="prev-btn" class="nav-btn">❮</button>
+        <div id="viewer"></div>
+        <button id="next-btn" class="nav-btn">❯</button>
+    </div>
+
+    <script>
+        let book;
+        let rendition;
+        let isTwoPageLayout = false;
+        let isDarkMode = false;
+        let isUvActive = false;
+        let currentFontSize = 100;
+
+        // Estado de Lectura en Voz Alta (TTS)
+        const synth = window.speechSynthesis;
+        let spanishVoices = [];
+        let speechChunks = [];
+        let currentChunkIndex = 0;
+        let isSpeaking = false;
+        let isPaused = false;
+
+        const fileInput = document.getElementById('file-input');
+        const viewerDiv = document.getElementById('viewer');
+        const toggleLayoutBtn = document.getElementById('toggle-layout');
+        const fontDecreaseBtn = document.getElementById('font-decrease');
+        const fontIncreaseBtn = document.getElementById('font-increase');
+        const fontSizeLabel = document.getElementById('font-size-label');
+        const toggleDarkBtn = document.getElementById('toggle-dark');
+        const toggleUvBtn = document.getElementById('toggle-uv');
+        const toggleFullscreenBtn = document.getElementById('toggle-fullscreen');
+        const exitFullscreenBtn = document.getElementById('exit-fullscreen-btn');
+        const prevBtn = document.getElementById('prev-btn');
+        const nextBtn = document.getElementById('next-btn');
+        const uvFilter = document.getElementById('uv-filter');
+        const ttsPlayPauseBtn = document.getElementById('tts-play-pause');
+        const ttsStopBtn = document.getElementById('tts-stop');
+        const voiceSelect = document.getElementById('voice-select');
+
+        // 1. Cargar el archivo EPUB desde la PC
+        fileInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            stopSpeaking();
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const bookData = event.target.result;
+                
+                if (book) {
+                    book.destroy();
+                    viewerDiv.innerHTML = '';
+                }
+
+                initEpub(bookData);
+            };
+            reader.readAsArrayBuffer(file);
+        });
+
+        // 2. Inicializar y renderizar el EPUB
+        function initEpub(bookData) {
+            book = ePub(bookData);
+            
+            rendition = book.renderTo(viewerDiv, {
+                width: "100%",
+                height: "100%",
+                spread: isTwoPageLayout ? "auto" : "none"
+            });
+
+            rendition.themes.register("light", {
+                "body": { "background": "#ffffff", "color": "#333333" }
+            });
+            rendition.themes.register("dark", {
+                "body": { "background": "#1e1e1e", "color": "#e0e0e0" },
+                "p": { "color": "#e0e0e0" },
+                "h1, h2, h3, h4, h5, h6": { "color": "#ffffff" }
+            });
+
+            rendition.themes.select(isDarkMode ? "dark" : "light");
+            rendition.themes.fontSize(`${currentFontSize}%`);
+
+            rendition.display();
+            rendition.on("keyup", handleKeyUp);
+        }
+
+        function handleKeyUp(event) {
+            if (!rendition) return;
+            if (event.key === "ArrowLeft") { stopSpeaking(); rendition.prev(); }
+            if (event.key === "ArrowRight") { stopSpeaking(); rendition.next(); }
+            if (event.key === "+" || event.key === "=") updateFontSize(10);
+            if (event.key === "-") updateFontSize(-10);
+        }
+
+        // 3. Controles de Navegación
+        prevBtn.addEventListener('click', () => {
+            if (!rendition) return;
+            stopSpeaking();
+            rendition.prev();
+        });
+        nextBtn.addEventListener('click', () => {
+            if (!rendition) return;
+            stopSpeaking();
+            rendition.next();
+        });
+        document.addEventListener('keyup', handleKeyUp);
+
+        // 4. Cambiar Presentación (1 o 2 páginas)
+        toggleLayoutBtn.addEventListener('click', () => {
+            if (!book) return alert("Por favor, abre un archivo EPUB primero.");
+            
+            isTwoPageLayout = !isTwoPageLayout;
+            toggleLayoutBtn.textContent = isTwoPageLayout ? "Cambiar a 1 Página" : "Cambiar a 2 Páginas";
+            rendition.spread(isTwoPageLayout ? "auto" : "none");
+        });
+
+        // 5. Aumentar o reducir tamaño del texto
+        function updateFontSize(delta) {
+            const newSize = Math.min(200, Math.max(60, currentFontSize + delta));
+            if (newSize === currentFontSize) return;
+
+            currentFontSize = newSize;
+            fontSizeLabel.textContent = `${currentFontSize}%`;
+
+            if (rendition) {
+                rendition.themes.fontSize(`${currentFontSize}%`);
+            }
+        }
+
+        fontDecreaseBtn.addEventListener('click', () => updateFontSize(-10));
+        fontIncreaseBtn.addEventListener('click', () => updateFontSize(10));
+
+        // 6. Modo Oscuro
+        toggleDarkBtn.addEventListener('click', () => {
+            isDarkMode = !isDarkMode;
+            toggleDarkBtn.textContent = isDarkMode ? "Modo Claro" : "Modo Oscuro";
+            document.body.classList.toggle('dark-mode');
+            
+            if (rendition) {
+                rendition.themes.select(isDarkMode ? "dark" : "light");
+            }
+        });
+
+        // 7. Filtro UV
+        toggleUvBtn.addEventListener('click', () => {
+            isUvActive = !isUvActive;
+            toggleUvBtn.textContent = isUvActive ? "Desactivar Filtro UV" : "Activar Filtro UV";
+            uvFilter.style.display = isUvActive ? "block" : "none";
+        });
+
+        // 8. Pantalla completa sin distracciones
+        function enterFullscreen() {
+            if (document.documentElement.requestFullscreen) {
+                document.documentElement.requestFullscreen();
+            }
+        }
+
+        function exitFullscreen() {
+            if (document.fullscreenElement && document.exitFullscreen) {
+                document.exitFullscreen();
+            }
+        }
+
+        toggleFullscreenBtn.addEventListener('click', enterFullscreen);
+        exitFullscreenBtn.addEventListener('click', exitFullscreen);
+
+        document.addEventListener('fullscreenchange', () => {
+            const isFullscreen = Boolean(document.fullscreenElement);
+            document.body.classList.toggle('distraction-free', isFullscreen);
+
+            setTimeout(() => {
+                if (rendition) rendition.resize();
+            }, 150);
+        });
+
+        // 9. Lectura en Voz Alta con voces de Google en español
+        function loadSpanishVoices() {
+            if (!synth) {
+                voiceSelect.innerHTML = '<option value="">TTS no soportado</option>';
+                return;
+            }
+
+            const allVoices = synth.getVoices();
+            spanishVoices = allVoices
+                .filter(v => v.lang.toLowerCase().startsWith('es'))
+                .sort((a, b) => {
+                    const aGoogle = a.name.toLowerCase().includes('google') ? 0 : 1;
+                    const bGoogle = b.name.toLowerCase().includes('google') ? 0 : 1;
+                    return aGoogle - bGoogle;
+                });
+
+            voiceSelect.innerHTML = '';
+
+            if (spanishVoices.length === 0) {
+                voiceSelect.innerHTML = '<option value="">Sin voces en español</option>';
+                return;
+            }
+
+            spanishVoices.forEach((voice, index) => {
+                const option = document.createElement('option');
+                option.value = index;
+                option.textContent = `${voice.name} (${voice.lang})`;
+                voiceSelect.appendChild(option);
+            });
+        }
+
+        loadSpanishVoices();
+        if (synth && synth.onvoiceschanged !== undefined) {
+            synth.onvoiceschanged = loadSpanishVoices;
+        }
+
+        function getCurrentChapterText() {
+            if (!rendition) return "";
+            const contents = rendition.getContents();
+            if (!contents || contents.length === 0) return "";
+            return contents
+                .map(c => (c.document && c.document.body ? c.document.body.innerText : ""))
+                .join("\n")
+                .replace(/\s+/g, " ")
+                .trim();
+        }
+
+        function splitTextIntoChunks(text) {
+            // Divide por oraciones para evitar el corte de 15 segundos en voces de Google
+            const sentences = text.match(/[^.!?\n]+[.!?\n]*/g) || [];
+            return sentences.map(s => s.trim()).filter(Boolean);
+        }
+
+        function speakNextChunk() {
+            if (!isSpeaking || currentChunkIndex >= speechChunks.length) {
+                stopSpeaking();
+                return;
+            }
+
+            const utterance = new SpeechSynthesisUtterance(speechChunks[currentChunkIndex]);
+            const selectedVoice = spanishVoices[voiceSelect.value];
+
+            if (selectedVoice) {
+                utterance.voice = selectedVoice;
+                utterance.lang = selectedVoice.lang;
+            } else {
+                utterance.lang = 'es-ES';
+            }
+
+            utterance.onend = () => {
+                if (isSpeaking && !isPaused) {
+                    currentChunkIndex++;
+                    speakNextChunk();
+                }
+            };
+
+            utterance.onerror = () => {
+                stopSpeaking();
+            };
+
+            synth.speak(utterance);
+        }
+
+        function startSpeaking() {
+            if (!book || !rendition) {
+                return alert("Por favor, abre un archivo EPUB primero.");
+            }
+            if (!synth)
