@@ -276,26 +276,24 @@
     // =====================================================================
     // PEGÁ ACÁ TU CONFIGURACIÓN DE FIREBASE (Paso 3 de las instrucciones)
     // =====================================================================
-<script type="module">
-  // Import the functions you need from the SDKs you need
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
-  // TODO: Add SDKs for Firebase products that you want to use
-  // https://firebase.google.com/docs/web/setup#available-libraries
+// Import the functions you need from the SDKs you need
+import { initializeApp } from "firebase/app";
+// TODO: Add SDKs for Firebase products that you want to use
+// https://firebase.google.com/docs/web/setup#available-libraries
 
-  // Your web app's Firebase configuration
-  const firebaseConfig = {
-    apiKey: "AIzaSyDh0M4p-1rkMcm8xARS2PQW5fdM9MTsseE",
-    authDomain: "maxifalta.firebaseapp.com",
-    databaseURL: "https://maxifalta-default-rtdb.firebaseio.com",
-    projectId: "maxifalta",
-    storageBucket: "maxifalta.firebasestorage.app",
-    messagingSenderId: "890241229256",
-    appId: "1:890241229256:web:c1d60e126f144d0ce160fd"
-  };
+// Your web app's Firebase configuration
+const firebaseConfig = {
+  apiKey: "AIzaSyDh0M4p-1rkMcm8xARS2PQW5fdM9MTsseE",
+  authDomain: "maxifalta.firebaseapp.com",
+  databaseURL: "https://maxifalta-default-rtdb.firebaseio.com",
+  projectId: "maxifalta",
+  storageBucket: "maxifalta.firebasestorage.app",
+  messagingSenderId: "890241229256",
+  appId: "1:890241229256:web:c1d60e126f144d0ce160fd"
+};
 
-  // Initialize Firebase
-  const app = initializeApp(firebaseConfig);
-</script>
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
 
     const LISTS = ["chacabuco", "itaembe", "avisos"];
     const statusBadge = document.getElementById("statusBadge");
