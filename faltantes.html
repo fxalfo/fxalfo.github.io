@@ -276,28 +276,24 @@
     // =====================================================================
     // PEGÁ ACÁ TU CONFIGURACIÓN DE FIREBASE (Paso 3 de las instrucciones)
     // =====================================================================
-   // Import the functions you need from the SDKs you need
+// Import the functions you need from the SDKs you need
 import { initializeApp } from "firebase/app";
-import { getAnalytics } from "firebase/analytics";
 // TODO: Add SDKs for Firebase products that you want to use
 // https://firebase.google.com/docs/web/setup#available-libraries
 
 // Your web app's Firebase configuration
-// For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
-  apiKey: "AIzaSyD8gKSXl-9Ift7XdfQ4O-UlN5Mw27ECbqE",
-  authDomain: "maxi-pedidos.firebaseapp.com",
-  databaseURL: "https://maxi-pedidos-default-rtdb.firebaseio.com",
-  projectId: "maxi-pedidos",
-  storageBucket: "maxi-pedidos.firebasestorage.app",
-  messagingSenderId: "468176594690",
-  appId: "1:468176594690:web:4f956fb32f4a4d558b041b",
-  measurementId: "G-P7QRFJYLEC"
+  apiKey: "AIzaSyDh0M4p-1rkMcm8xARS2PQW5fdM9MTsseE",
+  authDomain: "maxifalta.firebaseapp.com",
+  databaseURL: "https://maxifalta-default-rtdb.firebaseio.com",
+  projectId: "maxifalta",
+  storageBucket: "maxifalta.firebasestorage.app",
+  messagingSenderId: "890241229256",
+  appId: "1:890241229256:web:c1d60e126f144d0ce160fd"
 };
 
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
-const analytics = getAnalytics(app);
 
     const LISTS = ["chacabuco", "itaembe", "avisos"];
     const statusBadge = document.getElementById("statusBadge");
